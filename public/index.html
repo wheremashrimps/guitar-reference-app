@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Guitar Reference</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,400&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,600;1,9..144,400&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f0e0d;
+    --surface: #1a1917;
+    --surface2: #222120;
+    --border: #2e2c2a;
+    --border2: #3a3835;
+    --text: #e8e4de;
+    --text2: #9a948c;
+    --text3: #5e5a55;
+    --amber: #d4872a;
+    --amber2: #f0a94a;
+    --amber-dim: #2a1e0d;
+    --amber-dim2: #3a2a10;
+    --green: #4a9e6a;
+    --green-dim: #0d2018;
+    --red: #c05050;
+    --red-dim: #2a0d0d;
+    --blue: #5a8ab0;
+    --blue-dim: #0d1e2a;
+    --radius: 8px;
+    --radius2: 12px;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  /* ── Layout ── */
+  .app { display: flex; height: 100vh; overflow: hidden; }
+
+  .sidebar {
+    width: 220px;
+    flex-shrink: 0;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* ── Sidebar ── */
+  .sidebar-logo {
+    padding: 20px 16px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .logo-title {
+    font-family: 'Fraunces', serif;
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--amber2);
+    letter-spacing: -0.5px;
+    line-height: 1.1;
+  }
+  .logo-sub { font-size: 10px; color: var(--text3); letter-spacing: 1px; text-transform: uppercase; margin-top: 2px; }
+
+  .sidebar-nav { padding: 8px; flex: 1; overflow-y: auto; }
+  .nav-section { margin-bottom: 16px; }
+  .nav-label { font-size: 9px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text3); padding: 4px 8px; }
+
+  .nav-btn {
+    display: flex; align-items: center; gap: 8px;
+    width: 100%; padding: 8px 10px;
+    background: none; border: none; cursor: pointer;
+    color: var(--text2); font-family: inherit; font-size: 12px;
+    border-radius: var(--radius); text-align: left;
+    transition: all 0.15s;
+  }
+  .nav-btn:hover { background: var(--surface2); color: var(--text); }
+  .nav-btn.active { background: var(--amber-dim2); color: var(--amber2); }
+  .nav-btn .icon { font-size: 14px; width: 18px; text-align: center; }
+
+  .sidebar-lists { padding: 8px; border-top: 1px solid var(--border); max-height: 200px; overflow-y: auto; }
+  .list-item-nav {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 8px; border-radius: 6px; cursor: pointer;
+    transition: background 0.1s;
+  }
+  .list-item-nav:hover { background: var(--surface2); }
+  .list-item-nav.active { background: var(--amber-dim); color: var(--amber2); }
+  .list-item-nav-name { font-size: 12px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .list-item-nav-count { font-size: 10px; color: var(--text3); margin-left: 6px; }
+
+  /* ── Top Bar ── */
+  .topbar {
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .search-wrap {
+    flex: 1; position: relative; max-width: 500px;
+  }
+  .search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text3); font-size: 14px; pointer-events: none; }
+  .search-input {
+    width: 100%; padding: 8px 12px 8px 32px;
+    background: var(--bg); border: 1px solid var(--border2);
+    border-radius: var(--radius); color: var(--text);
+    font-family: inherit; font-size: 13px;
+    outline: none; transition: border-color 0.15s;
+  }
+  .search-input:focus { border-color: var(--amber); }
+  .search-input::placeholder { color: var(--text3); }
+
+  .filter-row { display: flex; gap: 6px; }
+  .filter-select {
+    padding: 7px 10px; background: var(--bg); border: 1px solid var(--border2);
+    border-radius: var(--radius); color: var(--text2);
+    font-family: inherit; font-size: 11px; cursor: pointer; outline: none;
+  }
+  .filter-select:focus { border-color: var(--amber); }
+
+  /* ── Content area ── */
+  .content { flex: 1; overflow-y: auto; padding: 16px; }
+
+  /* ── Cards ── */
+  .results-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 10px;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius2);
+    padding: 14px;
+    cursor: pointer;
+    transition: border-color 0.15s, transform 0.1s;
+    position: relative;
+  }
+  .card:hover { border-color: var(--border2); transform: translateY(-1px); }
+  .card.selected { border-color: var(--amber); }
+
+  .card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .card-name { font-family: 'Fraunces', serif; font-size: 17px; font-weight: 600; line-height: 1.2; color: var(--text); }
+  .card-type-badge {
+    font-size: 9px; letter-spacing: 1px; text-transform: uppercase;
+    padding: 2px 7px; border-radius: 20px; white-space: nowrap;
+    flex-shrink: 0; margin-top: 2px;
+  }
+  .badge-scale { background: var(--blue-dim); color: var(--blue); border: 1px solid #1e3a50; }
+  .badge-chord { background: var(--amber-dim); color: var(--amber); border: 1px solid #3a2510; }
+
+  .card-meta { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .card-tag {
+    font-size: 10px; padding: 2px 7px; border-radius: 4px;
+    background: var(--surface2); color: var(--text3);
+  }
+  .card-key-tag { background: var(--amber-dim); color: var(--amber2); }
+
+  .card-desc { font-size: 11px; color: var(--text2); line-height: 1.5; }
+
+  .card-fret {
+    display: inline-flex; align-items: center; gap: 4px;
+    margin-top: 8px; font-size: 10px; color: var(--green);
+    background: var(--green-dim); padding: 3px 8px; border-radius: 4px;
+  }
+
+  .card-intervals {
+    margin-top: 8px; font-size: 10px; font-family: 'DM Mono', monospace;
+    color: var(--text3); letter-spacing: 0.5px;
+  }
+
+  .card-actions { display: flex; gap: 6px; margin-top: 10px; }
+  .btn-add-list {
+    flex: 1; padding: 6px 10px; background: var(--amber-dim); border: 1px solid var(--amber);
+    color: var(--amber2); border-radius: 6px; font-family: inherit;
+    font-size: 11px; cursor: pointer; transition: background 0.15s;
+  }
+  .btn-add-list:hover { background: var(--amber-dim2); }
+
+  /* ── Empty / loading states ── */
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--text3); }
+  .empty-icon { font-size: 40px; margin-bottom: 12px; }
+  .empty-title { font-family: 'Fraunces', serif; font-size: 18px; color: var(--text2); margin-bottom: 6px; }
+
+  .loading { display: flex; align-items: center; justify-content: center; padding: 40px; gap: 8px; color: var(--text3); }
+  .spinner { width: 16px; height: 16px; border: 2px solid var(--border2); border-top-color: var(--amber); border-radius: 50%; animation: spin 0.7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Detail Panel ── */
+  .detail-panel {
+    width: 340px; flex-shrink: 0;
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    transform: translateX(340px);
+    transition: transform 0.25s ease;
+  }
+  .detail-panel.open { transform: translateX(0); }
+
+  .detail-header {
+    padding: 16px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: flex-start; gap: 10px;
+  }
+  .detail-close {
+    background: none; border: none; color: var(--text3); font-size: 18px;
+    cursor: pointer; padding: 0; line-height: 1; flex-shrink: 0;
+    transition: color 0.1s;
+  }
+  .detail-close:hover { color: var(--text); }
+  .detail-name { font-family: 'Fraunces', serif; font-size: 22px; font-weight: 600; color: var(--text); flex: 1; }
+  .detail-body { padding: 16px; flex: 1; overflow-y: auto; }
+  .detail-section { margin-bottom: 18px; }
+  .detail-section-label { font-size: 9px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text3); margin-bottom: 6px; }
+  .detail-section-value { font-size: 13px; color: var(--text); line-height: 1.6; }
+  .detail-intervals { font-family: 'DM Mono', monospace; font-size: 13px; color: var(--amber2); letter-spacing: 1px; }
+  .detail-fret-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--green-dim); border: 1px solid var(--green);
+    color: var(--green); padding: 5px 12px; border-radius: 6px; font-size: 13px;
+  }
+
+  .add-to-list-section { padding: 16px; border-top: 1px solid var(--border); }
+  .add-to-list-label { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--text3); margin-bottom: 8px; }
+  .list-picker { display: flex; flex-direction: column; gap: 6px; }
+  .list-pick-btn {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 10px; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 6px; color: var(--text); font-family: inherit; font-size: 12px;
+    cursor: pointer; transition: border-color 0.1s;
+    width: 100%; text-align: left;
+  }
+  .list-pick-btn:hover { border-color: var(--amber); }
+  .list-pick-btn.in-list { border-color: var(--green); color: var(--green); }
+  .list-pick-btn .check { font-size: 12px; }
+
+  /* ── Lists View ── */
+  .lists-view { padding: 16px; }
+  .lists-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .lists-title { font-family: 'Fraunces', serif; font-size: 22px; font-weight: 600; }
+  .btn-new {
+    padding: 8px 14px; background: var(--amber); border: none;
+    color: var(--bg); font-family: inherit; font-size: 12px; font-weight: 500;
+    border-radius: 6px; cursor: pointer; transition: background 0.15s;
+  }
+  .btn-new:hover { background: var(--amber2); }
+
+  .list-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+  .list-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius2); padding: 14px; cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .list-card:hover { border-color: var(--amber); }
+  .list-card-name { font-family: 'Fraunces', serif; font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+  .list-card-desc { font-size: 11px; color: var(--text2); margin-bottom: 10px; min-height: 16px; }
+  .list-card-stats { display: flex; gap: 12px; }
+  .list-stat { font-size: 11px; color: var(--text3); }
+  .list-stat strong { color: var(--amber2); }
+  .list-card-actions { display: flex; gap: 6px; margin-top: 10px; }
+  .btn-sm {
+    padding: 5px 10px; border-radius: 5px; font-family: inherit; font-size: 11px;
+    cursor: pointer; border: 1px solid;
+    transition: background 0.1s;
+  }
+  .btn-danger { background: var(--red-dim); border-color: var(--red); color: var(--red); }
+  .btn-danger:hover { background: #3a1010; }
+
+  /* ── List Detail View ── */
+  .list-detail-view { display: flex; flex-direction: column; height: 100%; }
+  .list-detail-header {
+    padding: 14px 16px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px;
+    background: var(--surface);
+  }
+  .back-btn {
+    background: none; border: none; color: var(--text3); font-size: 16px;
+    cursor: pointer; padding: 4px; border-radius: 4px; transition: color 0.1s;
+  }
+  .back-btn:hover { color: var(--text); }
+  .list-detail-name { font-family: 'Fraunces', serif; font-size: 18px; font-weight: 600; flex: 1; }
+  .list-detail-progress { font-size: 11px; color: var(--text3); }
+
+  .list-items-container { flex: 1; overflow-y: auto; padding: 12px; }
+  .list-item-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 8px;
+    margin-bottom: 6px; transition: border-color 0.1s;
+  }
+  .list-item-row.mastered { border-color: var(--green); opacity: 0.7; }
+  .list-item-row:hover { border-color: var(--border2); }
+
+  .mastered-toggle {
+    width: 20px; height: 20px; border-radius: 50%;
+    border: 2px solid var(--border2); background: none;
+    cursor: pointer; flex-shrink: 0; display: flex; align-items: center;
+    justify-content: center; font-size: 11px; transition: all 0.15s;
+    color: transparent;
+  }
+  .mastered-toggle:hover { border-color: var(--green); }
+  .mastered-toggle.on { background: var(--green); border-color: var(--green); color: #fff; }
+
+  .list-item-info { flex: 1; min-width: 0; }
+  .list-item-name { font-size: 13px; font-family: 'Fraunces', serif; }
+  .list-item-sub { font-size: 10px; color: var(--text3); margin-top: 1px; }
+  .list-item-notes { font-size: 11px; color: var(--text2); font-style: italic; margin-top: 3px; }
+
+  .btn-remove-item {
+    background: none; border: none; color: var(--text3); font-size: 14px;
+    cursor: pointer; padding: 4px; border-radius: 4px; transition: color 0.1s;
+    flex-shrink: 0;
+  }
+  .btn-remove-item:hover { color: var(--red); }
+
+  /* ── Modal ── */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100; opacity: 0; pointer-events: none; transition: opacity 0.15s;
+  }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border2);
+    border-radius: var(--radius2); padding: 24px; width: 360px; max-width: 90vw;
+    transform: scale(0.95); transition: transform 0.15s;
+  }
+  .modal-overlay.open .modal { transform: scale(1); }
+  .modal-title { font-family: 'Fraunces', serif; font-size: 18px; margin-bottom: 16px; }
+  .form-group { margin-bottom: 12px; }
+  .form-label { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--text3); display: block; margin-bottom: 5px; }
+  .form-input, .form-textarea {
+    width: 100%; padding: 9px 12px;
+    background: var(--bg); border: 1px solid var(--border2);
+    border-radius: 6px; color: var(--text); font-family: inherit; font-size: 13px;
+    outline: none; transition: border-color 0.15s;
+  }
+  .form-input:focus, .form-textarea:focus { border-color: var(--amber); }
+  .form-textarea { resize: vertical; min-height: 70px; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  .btn-cancel { padding: 8px 14px; background: none; border: 1px solid var(--border2); color: var(--text2); border-radius: 6px; font-family: inherit; font-size: 12px; cursor: pointer; }
+  .btn-cancel:hover { border-color: var(--text3); }
+  .btn-submit { padding: 8px 16px; background: var(--amber); border: none; color: var(--bg); border-radius: 6px; font-family: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
+  .btn-submit:hover { background: var(--amber2); }
+
+  /* ── Toast ── */
+  .toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 200; display: flex; flex-direction: column; gap: 6px; }
+  .toast {
+    background: var(--surface2); border: 1px solid var(--border2);
+    color: var(--text); padding: 10px 14px; border-radius: 8px;
+    font-size: 12px; animation: toastIn 0.2s ease;
+    max-width: 280px;
+  }
+  .toast.success { border-color: var(--green); }
+  .toast.error { border-color: var(--red); }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* ── Scrollbar ── */
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text3); }
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-title">🎸 Guitar<br>Reference</div>
+      <div class="logo-sub">Scales & Chords</div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-section">
+        <div class="nav-label">Browse</div>
+        <button class="nav-btn active" id="nav-all" onclick="setView('all')">
+          <span class="icon">🔍</span> All Items
+        </button>
+        <button class="nav-btn" id="nav-scales" onclick="setView('scales')">
+          <span class="icon">🎵</span> Scales
+        </button>
+        <button class="nav-btn" id="nav-chords" onclick="setView('chords')">
+          <span class="icon">🎼</span> Chords
+        </button>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">Practice</div>
+        <button class="nav-btn" id="nav-lists" onclick="setView('lists')">
+          <span class="icon">📋</span> Practice Lists
+        </button>
+      </div>
+    </nav>
+
+    <div class="sidebar-lists" id="sidebar-lists">
+      <!-- Dynamically populated -->
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <div class="main">
+
+    <!-- Top bar (search view) -->
+    <div class="topbar" id="topbar">
+      <div class="search-wrap">
+        <span class="search-icon">⌕</span>
+        <input type="text" class="search-input" id="search-input"
+          placeholder="Search scales, chords, keys…"
+          oninput="onSearch(this.value)">
+      </div>
+      <div class="filter-row">
+        <select class="filter-select" id="filter-key" onchange="onFilter()">
+          <option value="">All keys</option>
+        </select>
+        <select class="filter-select" id="filter-category" onchange="onFilter()">
+          <option value="">All types</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Content -->
+    <div class="content" id="main-content">
+      <div class="loading"><div class="spinner"></div> Loading…</div>
+    </div>
+
+  </div><!-- /main -->
+
+  <!-- Detail Panel -->
+  <div class="detail-panel" id="detail-panel">
+    <div class="detail-header">
+      <div>
+        <div class="detail-name" id="detail-name">–</div>
+      </div>
+      <button class="detail-close" onclick="closeDetail()">✕</button>
+    </div>
+    <div class="detail-body" id="detail-body"></div>
+    <div class="add-to-list-section" id="add-to-list-section">
+      <div class="add-to-list-label">Add to practice list</div>
+      <div class="list-picker" id="list-picker"></div>
+    </div>
+  </div>
+
+</div><!-- /app -->
+
+<!-- Modal -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-title" id="modal-title">New Practice List</div>
+    <div class="form-group">
+      <label class="form-label">Name</label>
+      <input type="text" class="form-input" id="modal-name" placeholder="e.g. Jazz Standards, Blues Basics…">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Description (optional)</label>
+      <textarea class="form-textarea" id="modal-desc" placeholder="What are you working on?"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-submit" id="modal-submit" onclick="submitModal()">Create</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toasts -->
+<div class="toast-container" id="toast-container"></div>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+let state = {
+  view: 'all',          // 'all' | 'scales' | 'chords' | 'lists' | 'list-detail'
+  query: '',
+  filterKey: '',
+  filterCategory: '',
+  results: [],
+  lists: [],
+  selectedItem: null,
+  selectedList: null,
+  searchTimeout: null,
+  meta: { categories: [], keys: [] },
+  modalMode: 'create',  // 'create' | 'edit'
+  editingListId: null,
+};
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+async function init() {
+  await loadMeta();
+  await loadLists();
+  await doSearch();
+}
+
+async function loadMeta() {
+  const data = await api('/api/meta');
+  state.meta = data;
+
+  const keySelect = document.getElementById('filter-key');
+  data.keys.forEach(k => {
+    const opt = document.createElement('option');
+    opt.value = k; opt.textContent = k;
+    keySelect.appendChild(opt);
+  });
+
+  const catSelect = document.getElementById('filter-category');
+  data.categories.forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c.category; opt.textContent = `${c.category} (${c.type})`;
+    catSelect.appendChild(opt);
+  });
+}
+
+async function loadLists() {
+  state.lists = await api('/api/lists');
+  renderSidebarLists();
+}
+
+// ── Routing ───────────────────────────────────────────────────────────────────
+function setView(view) {
+  state.view = view;
+  closeDetail();
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  const btn = document.getElementById('nav-' + view);
+  if (btn) btn.classList.add('active');
+
+  const topbar = document.getElementById('topbar');
+
+  if (view === 'lists') {
+    topbar.style.display = 'none';
+    renderListsView();
+  } else if (view === 'list-detail') {
+    topbar.style.display = 'none';
+    renderListDetail();
+  } else {
+    topbar.style.display = 'flex';
+    let typeFilter = '';
+    if (view === 'scales') typeFilter = 'scale';
+    if (view === 'chords') typeFilter = 'chord';
+    doSearch(typeFilter);
+  }
+}
+
+// ── Search ────────────────────────────────────────────────────────────────────
+function onSearch(val) {
+  state.query = val;
+  clearTimeout(state.searchTimeout);
+  state.searchTimeout = setTimeout(() => doSearch(), 250);
+}
+
+function onFilter() {
+  state.filterKey = document.getElementById('filter-key').value;
+  state.filterCategory = document.getElementById('filter-category').value;
+  doSearch();
+}
+
+async function doSearch(typeOverride) {
+  const params = new URLSearchParams();
+  if (state.query) params.set('q', state.query);
+  if (state.filterKey) params.set('key', state.filterKey);
+  if (state.filterCategory) params.set('category', state.filterCategory);
+  if (typeOverride) params.set('type', typeOverride);
+  else if (state.view === 'scales') params.set('type', 'scale');
+  else if (state.view === 'chords') params.set('type', 'chord');
+
+  document.getElementById('main-content').innerHTML = '<div class="loading"><div class="spinner"></div> Searching…</div>';
+  const data = await api('/api/search?' + params);
+  state.results = data.results;
+  renderResults();
+}
+
+// ── Render Results ────────────────────────────────────────────────────────────
+function renderResults() {
+  const content = document.getElementById('main-content');
+  if (!state.results.length) {
+    content.innerHTML = `<div class="empty-state">
+      <div class="empty-icon">🎸</div>
+      <div class="empty-title">No results found</div>
+      <p>Try searching for "pentatonic", "G major", "ii V I", "blues"…</p>
+    </div>`;
+    return;
+  }
+
+  const grid = document.createElement('div');
+  grid.className = 'results-grid';
+
+  state.results.forEach(item => {
+    const card = document.createElement('div');
+    card.className = 'card' + (state.selectedItem?.id === item.id ? ' selected' : '');
+    card.onclick = () => selectItem(item);
+
+    const fretHtml = item.fret_position
+      ? `<div class="card-fret">⬚ Fret ${item.fret_position}</div>` : '';
+    const intervalsHtml = item.intervals
+      ? `<div class="card-intervals">${item.intervals}</div>` : '';
+
+    card.innerHTML = `
+      <div class="card-header">
+        <div class="card-name">${item.name}</div>
+        <span class="card-type-badge ${item.type === 'scale' ? 'badge-scale' : 'badge-chord'}">${item.type}</span>
+      </div>
+      <div class="card-meta">
+        <span class="card-tag card-key-tag">${item.key_note || '–'}</span>
+        <span class="card-tag">${item.category}</span>
+      </div>
+      <div class="card-desc">${item.description?.substring(0, 100)}${item.description?.length > 100 ? '…' : ''}</div>
+      ${fretHtml}
+      ${intervalsHtml}
+      <div class="card-actions">
+        <button class="btn-add-list" onclick="event.stopPropagation(); quickAddToList(${item.id})">+ Add to list</button>
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+
+  content.innerHTML = '';
+  content.appendChild(grid);
+}
+
+// ── Item Detail ───────────────────────────────────────────────────────────────
+function selectItem(item) {
+  state.selectedItem = item;
+  renderResults(); // re-render to show selected
+
+  const panel = document.getElementById('detail-panel');
+  document.getElementById('detail-name').textContent = item.name;
+
+  const body = document.getElementById('detail-body');
+  body.innerHTML = `
+    <div class="detail-section">
+      <div class="detail-section-label">Type</div>
+      <div class="detail-section-value">
+        <span class="card-type-badge ${item.type === 'scale' ? 'badge-scale' : 'badge-chord'}">${item.type}</span>
+        &nbsp; ${item.category}
+      </div>
+    </div>
+    ${item.key_note ? `
+    <div class="detail-section">
+      <div class="detail-section-label">Key / Root</div>
+      <div class="detail-section-value">${item.key_note}</div>
+    </div>` : ''}
+    ${item.fret_position ? `
+    <div class="detail-section">
+      <div class="detail-section-label">Starting Fret</div>
+      <div class="detail-fret-badge">⬚ Fret ${item.fret_position}</div>
+    </div>` : ''}
+    ${item.intervals ? `
+    <div class="detail-section">
+      <div class="detail-section-label">Intervals / Formula</div>
+      <div class="detail-intervals">${item.intervals}</div>
+    </div>` : ''}
+    <div class="detail-section">
+      <div class="detail-section-label">Description</div>
+      <div class="detail-section-value" style="font-size:12px">${item.description || '–'}</div>
+    </div>
+    ${item.tab_notes ? `
+    <div class="detail-section">
+      <div class="detail-section-label">Tab / Voicing Notes</div>
+      <div class="detail-section-value" style="font-size:11px; color:var(--text2)">${item.tab_notes}</div>
+    </div>` : ''}
+    <div class="detail-section">
+      <div class="detail-section-label">Source</div>
+      <div class="detail-section-value" style="font-size:11px; color:var(--text3)">${item.source || '–'}</div>
+    </div>
+  `;
+
+  renderListPicker(item.id);
+  panel.classList.add('open');
+}
+
+function closeDetail() {
+  state.selectedItem = null;
+  document.getElementById('detail-panel').classList.remove('open');
+}
+
+function renderListPicker(itemId) {
+  const picker = document.getElementById('list-picker');
+  if (!state.lists.length) {
+    picker.innerHTML = '<div style="font-size:11px;color:var(--text3)">No lists yet. Create one in Practice Lists.</div>';
+    return;
+  }
+  picker.innerHTML = state.lists.map(list => `
+    <button class="list-pick-btn" id="pick-${list.id}" onclick="toggleItemInList(${list.id}, ${itemId})">
+      <span>${list.name}</span>
+      <span class="check" id="pick-check-${list.id}">–</span>
+    </button>
+  `).join('');
+  checkItemInLists(itemId);
+}
+
+async function checkItemInLists(itemId) {
+  for (const list of state.lists) {
+    const items = await api(`/api/lists/${list.id}/items`);
+    const inList = items.some(i => i.id === itemId);
+    const btn = document.getElementById(`pick-${list.id}`);
+    const check = document.getElementById(`pick-check-${list.id}`);
+    if (btn && check) {
+      btn.classList.toggle('in-list', inList);
+      check.textContent = inList ? '✓' : '–';
+    }
+  }
+}
+
+async function toggleItemInList(listId, itemId) {
+  const items = await api(`/api/lists/${listId}/items`);
+  const existing = items.find(i => i.id === itemId);
+  if (existing) {
+    await api(`/api/lists/${listId}/items/${existing.list_item_id}`, { method: 'DELETE' });
+    toast('Removed from list');
+  } else {
+    await api(`/api/lists/${listId}/items`, { method: 'POST', body: { item_id: itemId } });
+    toast('Added to list ✓', 'success');
+  }
+  await loadLists();
+  renderListPicker(itemId);
+}
+
+async function quickAddToList(itemId) {
+  if (!state.lists.length) {
+    toast('Create a practice list first', 'error');
+    setView('lists');
+    return;
+  }
+  if (state.lists.length === 1) {
+    await api(`/api/lists/${state.lists[0].id}/items`, { method: 'POST', body: { item_id: itemId } });
+    toast(`Added to "${state.lists[0].name}" ✓`, 'success');
+    await loadLists();
+    return;
+  }
+  selectItem(state.results.find(r => r.id === itemId));
+}
+
+// ── Lists View ─────────────────────────────────────────────────────────────────
+function renderListsView() {
+  const content = document.getElementById('main-content');
+  if (!state.lists.length) {
+    content.innerHTML = `
+      <div class="lists-view">
+        <div class="lists-header">
+          <div class="lists-title">Practice Lists</div>
+          <button class="btn-new" onclick="openModal()">+ New List</button>
+        </div>
+        <div class="empty-state">
+          <div class="empty-icon">📋</div>
+          <div class="empty-title">No practice lists yet</div>
+          <p style="margin-top:8px">Create a list to organize scales and chords you want to practice.</p>
+          <button class="btn-new" style="margin-top:16px" onclick="openModal()">Create your first list</button>
+        </div>
+      </div>`;
+    return;
+  }
+
+  const cards = state.lists.map(list => {
+    const progress = list.item_count > 0 ? Math.round((list.mastered_count / list.item_count) * 100) : 0;
+    return `
+      <div class="list-card" onclick="openListDetail(${list.id})">
+        <div class="list-card-name">${esc(list.name)}</div>
+        <div class="list-card-desc">${esc(list.description || '')}</div>
+        <div class="list-card-stats">
+          <div class="list-stat"><strong>${list.item_count}</strong> items</div>
+          <div class="list-stat"><strong>${list.mastered_count || 0}</strong> mastered</div>
+          ${list.item_count > 0 ? `<div class="list-stat"><strong>${progress}%</strong> done</div>` : ''}
+        </div>
+        <div class="list-card-actions" onclick="event.stopPropagation()">
+          <button class="btn-sm btn-danger" onclick="deleteList(${list.id})">Delete</button>
+        </div>
+      </div>`;
+  }).join('');
+
+  content.innerHTML = `
+    <div class="lists-view">
+      <div class="lists-header">
+        <div class="lists-title">Practice Lists</div>
+        <button class="btn-new" onclick="openModal()">+ New List</button>
+      </div>
+      <div class="list-cards">${cards}</div>
+    </div>`;
+}
+
+async function openListDetail(listId) {
+  state.selectedList = state.lists.find(l => l.id === listId);
+  state.view = 'list-detail';
+  document.getElementById('topbar').style.display = 'none';
+  await renderListDetail();
+}
+
+async function renderListDetail() {
+  if (!state.selectedList) return;
+  const items = await api(`/api/lists/${state.selectedList.id}/items`);
+  const mastered = items.filter(i => i.mastered).length;
+
+  const rows = items.length ? items.map(item => `
+    <div class="list-item-row${item.mastered ? ' mastered' : ''}" id="row-${item.list_item_id}">
+      <button class="mastered-toggle${item.mastered ? ' on' : ''}" 
+        onclick="toggleMastered(${state.selectedList.id}, ${item.list_item_id}, ${item.mastered})">✓</button>
+      <div class="list-item-info">
+        <div class="list-item-name">${esc(item.name)}</div>
+        <div class="list-item-sub">${item.type} · ${item.category}${item.key_note ? ' · ' + item.key_note : ''}${item.fret_position ? ' · Fret ' + item.fret_position : ''}</div>
+        ${item.list_notes ? `<div class="list-item-notes">${esc(item.list_notes)}</div>` : ''}
+      </div>
+      <button class="btn-remove-item" onclick="removeFromList(${state.selectedList.id}, ${item.list_item_id})" title="Remove">✕</button>
+    </div>
+  `).join('') : `<div class="empty-state"><div class="empty-icon">🎵</div><div class="empty-title">Empty list</div><p>Go to Scales or Chords and add items here.</p></div>`;
+
+  document.getElementById('main-content').innerHTML = `
+    <div class="list-detail-view">
+      <div class="list-detail-header">
+        <button class="back-btn" onclick="setView('lists')">←</button>
+        <div class="list-detail-name">${esc(state.selectedList.name)}</div>
+        <div class="list-detail-progress">${mastered}/${items.length} mastered</div>
+      </div>
+      <div class="list-items-container">${rows}</div>
+    </div>`;
+}
+
+async function toggleMastered(listId, listItemId, currentVal) {
+  await api(`/api/lists/${listId}/items/${listItemId}`, {
+    method: 'PATCH', body: { mastered: currentVal ? 0 : 1 }
+  });
+  await renderListDetail();
+}
+
+async function removeFromList(listId, listItemId) {
+  await api(`/api/lists/${listId}/items/${listItemId}`, { method: 'DELETE' });
+  await loadLists();
+  await renderListDetail();
+  toast('Removed');
+}
+
+async function deleteList(listId) {
+  if (!confirm('Delete this list?')) return;
+  await api(`/api/lists/${listId}`, { method: 'DELETE' });
+  await loadLists();
+  renderListsView();
+  toast('List deleted');
+}
+
+function renderSidebarLists() {
+  const el = document.getElementById('sidebar-lists');
+  if (!state.lists.length) { el.innerHTML = ''; return; }
+  el.innerHTML = state.lists.slice(0, 6).map(list => `
+    <div class="list-item-nav ${state.selectedList?.id === list.id && state.view === 'list-detail' ? 'active' : ''}" 
+      onclick="openListDetail(${list.id})">
+      <span class="list-item-nav-name">📋 ${esc(list.name)}</span>
+      <span class="list-item-nav-count">${list.item_count}</span>
+    </div>
+  `).join('');
+}
+
+// ── Modal ──────────────────────────────────────────────────────────────────────
+function openModal() {
+  state.modalMode = 'create';
+  document.getElementById('modal-title').textContent = 'New Practice List';
+  document.getElementById('modal-submit').textContent = 'Create';
+  document.getElementById('modal-name').value = '';
+  document.getElementById('modal-desc').value = '';
+  document.getElementById('modal-overlay').classList.add('open');
+  setTimeout(() => document.getElementById('modal-name').focus(), 100);
+}
+
+function closeModal(e) {
+  if (e && e.target !== document.getElementById('modal-overlay')) return;
+  document.getElementById('modal-overlay').classList.remove('open');
+}
+
+async function submitModal() {
+  const name = document.getElementById('modal-name').value.trim();
+  const desc = document.getElementById('modal-desc').value.trim();
+  if (!name) { document.getElementById('modal-name').focus(); return; }
+
+  await api('/api/lists', { method: 'POST', body: { name, description: desc } });
+  document.getElementById('modal-overlay').classList.remove('open');
+  await loadLists();
+  toast(`"${name}" created ✓`, 'success');
+  setView('lists');
+}
+
+// ── Utils ──────────────────────────────────────────────────────────────────────
+async function api(url, options = {}) {
+  const opts = { headers: { 'Content-Type': 'application/json' } };
+  if (options.method) opts.method = options.method;
+  if (options.body) opts.body = JSON.stringify(options.body);
+  const res = await fetch(url, opts);
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+function esc(str) {
+  return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function toast(msg, type = '') {
+  const container = document.getElementById('toast-container');
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.textContent = msg;
+  container.appendChild(el);
+  setTimeout(() => el.remove(), 3000);
+}
+
+// Keyboard shortcut: Escape to close detail
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (document.getElementById('modal-overlay').classList.contains('open')) {
+      document.getElementById('modal-overlay').classList.remove('open');
+    } else {
+      closeDetail();
+    }
+  }
+});
+
+// Enter to submit modal
+document.getElementById('modal-name').addEventListener('keydown', e => {
+  if (e.key === 'Enter') submitModal();
+});
+
+// ── Boot ───────────────────────────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>
