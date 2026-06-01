@@ -1,236 +1,190 @@
-// db/seed.js — run once to populate the SQLite database
-const Database = require('better-sqlite3');
-const path = require('path');
-const fs = require('fs');
+// db/seed.js
+const Database = require ? require : null; // handled by server.js
+module.exports = function seedDatabase(db, queryOne, runInsert) {
 
-const DB_PATH = process.env.DB_PATH || path.join(__dirname, '..', 'data', 'guitar.db');
+  db.run(`
+    CREATE TABLE IF NOT EXISTS items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      type TEXT NOT NULL,
+      name TEXT NOT NULL,
+      key_note TEXT,
+      category TEXT,
+      description TEXT,
+      fret_position TEXT,
+      tab_notes TEXT,
+      intervals TEXT,
+      tags TEXT,
+      source TEXT,
+      diagram_file TEXT,
+      created_at TEXT DEFAULT (datetime('now'))
+    )
+  `);
 
-// Ensure data directory exists
-fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+  db.run(`
+    CREATE TABLE IF NOT EXISTS practice_lists (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      description TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    )
+  `);
 
-const db = new Database(DB_PATH);
+  db.run(`
+    CREATE TABLE IF NOT EXISTS list_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      list_id INTEGER NOT NULL,
+      item_id INTEGER NOT NULL,
+      notes TEXT,
+      mastered INTEGER DEFAULT 0,
+      added_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(list_id, item_id),
+      FOREIGN KEY(list_id) REFERENCES practice_lists(id),
+      FOREIGN KEY(item_id) REFERENCES items(id)
+    )
+  `);
 
-db.exec(`
-  CREATE TABLE IF NOT EXISTS items (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    type TEXT NOT NULL CHECK(type IN ('scale','chord')),
-    name TEXT NOT NULL,
-    key_note TEXT,
-    category TEXT,
-    description TEXT,
-    fret_position TEXT,
-    tab_notes TEXT,
-    intervals TEXT,
-    tags TEXT,
-    source TEXT,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  const count = queryOne('SELECT COUNT(*) as c FROM items').c;
+  if (count > 0) return;
+
+  console.log('Seeding database...');
+
+  const SCALE_TYPES = [
+    { category: 'Major',            description: 'The major (Ionian) scale — the most popular scale. Bright and happy sound used in countless styles.', intervals: 'W W H W W W H',   tags: 'major ionian bright happy diatonic' },
+    { category: 'Natural Minor',    description: 'The natural minor (Aeolian) scale. Darker and more melancholic than major. Foundation of rock, metal, and classical.', intervals: 'W H W W H W W',   tags: 'minor natural aeolian dark diatonic' },
+    { category: 'Harmonic Minor',   description: 'Natural minor with a raised 7th note. Creates an exotic, dramatic sound popular in classical and metal.', intervals: 'W H W W H A2 H',  tags: 'minor harmonic raised seventh exotic dramatic' },
+    { category: 'Melodic Minor',    description: 'Raises the 6th and 7th ascending; reverts to natural minor descending. Jazz musicians often use the ascending form both ways.', intervals: 'W H W W W W H',   tags: 'minor melodic jazz ascending raised sixth seventh' },
+    { category: 'Major Pentatonic', description: 'Major scale without the 4th and 7th. 5 notes, easy to play over major chords. Essential for country, rock, and pop.', intervals: 'W W A2 W A2',     tags: 'pentatonic major five notes country rock pop' },
+    { category: 'Minor Pentatonic', description: 'Natural minor without the 2nd and 6th. The go-to scale for blues, rock, and metal soloing.', intervals: 'A2 W W A2 W',     tags: 'pentatonic minor five notes blues rock metal' },
+    { category: 'Blues',            description: 'Minor pentatonic with an added flat 5th (blue note). 6 notes, essential for blues, rock, and R&B.', intervals: 'A2 W H H A2 W',   tags: 'blues flat fifth blue note pentatonic riff' },
+  ];
+
+  // Diagram filename key mapping (lowercase PDF key -> diagram key used in filename)
+  const KEY_MAP = {
+    'A': 'A', 'Bb': 'Bb', 'B': 'B', 'C': 'C', 'C#': 'Csharp', 'D': 'D',
+    'Eb': 'Eb', 'E': 'E', 'F': 'F', 'F#': 'Fsharp', 'G': 'G', 'Ab': 'Ab',
+  };
+  // Natural/harmonic/melodic minor use lowercase keys in filenames
+  const KEY_MAP_LOWER = {
+    'A': 'a', 'Bb': 'asharp', 'B': 'b', 'C': 'c', 'C#': 'csharp', 'D': 'd',
+    'Eb': 'eb', 'E': 'e', 'F': 'f', 'F#': 'fsharp', 'G': 'g', 'Ab': 'ab',
+  };
+  const SCALE_CATEGORY_DIAGRAM_PREFIX = {
+    'Major':            ['Major', KEY_MAP],
+    'Natural Minor':    ['Natural_Minor', KEY_MAP_LOWER],
+    'Harmonic Minor':   ['Harmonic_Minor', KEY_MAP_LOWER],
+    'Melodic Minor':    ['Melodic_Minor', KEY_MAP_LOWER],
+    'Major Pentatonic': ['Major_Pentatonic', KEY_MAP],
+    'Minor Pentatonic': ['Minor_Pentatonic', KEY_MAP],
+    'Blues':            ['Blues', KEY_MAP],
+  };
+
+  const KEYS = [
+    { note: 'A', display: 'A' }, { note: 'Bb', display: 'Bb/A#' }, { note: 'B', display: 'B' },
+    { note: 'C', display: 'C' }, { note: 'C#', display: 'C#/Db' }, { note: 'D', display: 'D' },
+    { note: 'Eb', display: 'Eb/D#' }, { note: 'E', display: 'E' }, { note: 'F', display: 'F' },
+    { note: 'F#', display: 'F#/Gb' }, { note: 'G', display: 'G' }, { note: 'Ab', display: 'Ab/G#' },
+  ];
+
+  const FRETS = {
+    'Major':            { A:4, Bb:5, B:6, C:7, 'C#':8, D:9, Eb:10, E:11, F:12, 'F#':1, G:null, Ab:3 },
+    'Natural Minor':    { A:4, Bb:5, B:6, C:7, 'C#':8, D:9, Eb:10, E:11, F:12, 'F#':null, G:2, Ab:3 },
+    'Harmonic Minor':   { A:4, Bb:5, B:6, C:7, 'C#':8, D:9, Eb:10, E:11, F:12, 'F#':null, G:2, Ab:3 },
+    'Melodic Minor':    { A:4, Bb:5, B:6, C:7, 'C#':8, D:9, Eb:10, E:11, F:12, 'F#':null, G:2, Ab:3 },
+    'Major Pentatonic': { A:4, Bb:5, B:6, C:7, 'C#':8, D:9, Eb:10, E:11, F:12, 'F#':null, G:null, Ab:3 },
+    'Minor Pentatonic': { A:5, Bb:6, B:7, C:8, 'C#':9, D:10, Eb:11, E:12, F:null, 'F#':null, G:3, Ab:4 },
+    'Blues':            { A:5, Bb:6, B:7, C:8, 'C#':9, D:10, Eb:11, E:12, F:null, 'F#':null, G:3, Ab:4 },
+  };
+
+  const insertItem = db.prepare(
+    'INSERT INTO items (type,name,key_note,category,description,fret_position,intervals,tags,source,diagram_file) VALUES (?,?,?,?,?,?,?,?,?,?)'
   );
 
-  CREATE VIRTUAL TABLE IF NOT EXISTS items_fts USING fts5(
-    name, key_note, category, description, intervals, tags,
-    content=items, content_rowid=id
-  );
-
-  CREATE TABLE IF NOT EXISTS practice_lists (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL,
-    description TEXT,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
-  );
-
-  CREATE TABLE IF NOT EXISTS list_items (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    list_id INTEGER NOT NULL REFERENCES practice_lists(id) ON DELETE CASCADE,
-    item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
-    notes TEXT,
-    mastered INTEGER DEFAULT 0,
-    added_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE(list_id, item_id)
-  );
-
-  CREATE TRIGGER IF NOT EXISTS items_ai AFTER INSERT ON items BEGIN
-    INSERT INTO items_fts(rowid, name, key_note, category, description, intervals, tags)
-    VALUES (new.id, new.name, new.key_note, new.category, new.description, new.intervals, new.tags);
-  END;
-
-  CREATE TRIGGER IF NOT EXISTS items_ad AFTER DELETE ON items BEGIN
-    INSERT INTO items_fts(items_fts, rowid, name, key_note, category, description, intervals, tags)
-    VALUES ('delete', old.id, old.name, old.key_note, old.category, old.description, old.intervals, old.tags);
-  END;
-
-  CREATE TRIGGER IF NOT EXISTS items_au AFTER UPDATE ON items BEGIN
-    INSERT INTO items_fts(items_fts, rowid, name, key_note, category, description, intervals, tags)
-    VALUES ('delete', old.id, old.name, old.key_note, old.category, old.description, old.intervals, old.tags);
-    INSERT INTO items_fts(rowid, name, key_note, category, description, intervals, tags)
-    VALUES (new.id, new.name, new.key_note, new.category, new.description, new.intervals, new.tags);
-  END;
-`);
-
-// ─── SCALES ─────────────────────────────────────────────────────────────────
-
-const SCALE_TYPES = [
-  {
-    category: 'Major',
-    description: 'The major (Ionian) scale — the most popular scale. 7 notes, bright and happy sound.',
-    intervals: 'W W H W W W H',
-    tags: 'major ionian bright happy diatonic',
-  },
-  {
-    category: 'Natural Minor',
-    description: 'The natural minor (Aeolian) scale. 7 notes, darker and more melancholic than major.',
-    intervals: 'W H W W H W W',
-    tags: 'minor natural aeolian dark melancholic diatonic',
-  },
-  {
-    category: 'Harmonic Minor',
-    description: 'Natural minor with a raised 7th note (both ascending and descending). Creates an exotic, dramatic sound.',
-    intervals: 'W H W W H A2 H',
-    tags: 'minor harmonic raised seventh exotic dramatic classical',
-  },
-  {
-    category: 'Melodic Minor',
-    description: 'Raises the 6th and 7th on the way up; reverts to natural minor descending. Jazz musicians often use the ascending form in both directions.',
-    intervals: 'W H W W W W H (asc) / W W H W W H W (desc)',
-    tags: 'minor melodic jazz ascending descending raised sixth seventh',
-  },
-  {
-    category: 'Major Pentatonic',
-    description: 'Major scale without the 4th and 7th. 5 notes, easy to use over major chord progressions. Great for country, rock, and pop.',
-    intervals: 'W W A2 W A2',
-    tags: 'pentatonic major five notes country rock pop bright',
-  },
-  {
-    category: 'Minor Pentatonic',
-    description: 'Natural minor scale without the 2nd and 6th. 5 notes, the go-to for blues, rock, and metal soloing.',
-    intervals: 'A2 W W A2 W',
-    tags: 'pentatonic minor five notes blues rock metal soloing',
-  },
-  {
-    category: 'Blues',
-    description: 'Minor pentatonic with an added flat 5th (blue note). 6 notes, essential for blues, rock and R&B.',
-    intervals: 'A2 W H H A2 W',
-    tags: 'blues flat fifth blue note minor pentatonic riff',
-  },
-];
-
-const KEYS = [
-  { note: 'A',  displayName: 'A'  },
-  { note: 'Bb', displayName: 'Bb/A#' },
-  { note: 'B',  displayName: 'B'  },
-  { note: 'C',  displayName: 'C'  },
-  { note: 'C#', displayName: 'C#/Db' },
-  { note: 'D',  displayName: 'D'  },
-  { note: 'Eb', displayName: 'Eb/D#' },
-  { note: 'E',  displayName: 'E'  },
-  { note: 'F',  displayName: 'F'  },
-  { note: 'F#', displayName: 'F#/Gb' },
-  { note: 'G',  displayName: 'G'  },
-  { note: 'Ab', displayName: 'Ab/G#' },
-];
-
-// Tab positions extracted from the DS Music PDF
-// Format: { key: fretNumber } — the starting fret for the scale shape
-const SCALE_FRET_POSITIONS = {
-  'Major': { A:4, Bb:5, B:6, C:7, 'C#':8, D:9, Eb:10, E:11, F:12, 'F#':1, G:null, Ab:3 },
-  'Natural Minor': { A:4, Bb:5, B:6, C:7, 'C#':8, D:9, Eb:10, E:11, F:12, 'F#':null, G:2, Ab:3 },
-  'Harmonic Minor': { A:4, Bb:5, B:6, C:7, 'C#':8, D:9, Eb:10, E:11, F:12, 'F#':null, G:2, Ab:3 },
-  'Melodic Minor':  { A:4, Bb:5, B:6, C:7, 'C#':8, D:9, Eb:10, E:11, F:12, 'F#':null, G:2, Ab:3 },
-  'Major Pentatonic': { A:4, Bb:5, B:6, C:7, 'C#':8, D:9, Eb:10, E:11, F:12, 'F#':null, G:null, Ab:3 },
-  'Minor Pentatonic': { A:5, Bb:6, B:7, C:8, 'C#':9, D:10, Eb:11, E:12, F:null, 'F#':null, G:3, Ab:4 },
-  'Blues':            { A:5, Bb:6, B:7, C:8, 'C#':9, D:10, Eb:11, E:12, F:null, 'F#':null, G:3, Ab:4 },
-};
-
-const insertItem = db.prepare(`
-  INSERT INTO items (type, name, key_note, category, description, fret_position, tab_notes, intervals, tags, source)
-  VALUES (@type, @name, @key_note, @category, @description, @fret_position, @tab_notes, @intervals, @tags, @source)
-`);
-
-// Insert scales
-let scaleCount = 0;
-for (const scale of SCALE_TYPES) {
-  for (const key of KEYS) {
-    const fret = (SCALE_FRET_POSITIONS[scale.category] || {})[key.note];
-    insertItem.run({
-      type: 'scale',
-      name: `${key.displayName} ${scale.category}`,
-      key_note: key.note,
-      category: scale.category,
-      description: scale.description,
-      fret_position: fret != null ? String(fret) : null,
-      tab_notes: null,
-      intervals: scale.intervals,
-      tags: scale.tags + ' ' + key.note.toLowerCase() + ' scale',
-      source: 'Guitar Scales Dictionary in TAB & Notation (DS Music)',
-    });
-    scaleCount++;
+  for (const scale of SCALE_TYPES) {
+    const [prefix, keyMap] = SCALE_CATEGORY_DIAGRAM_PREFIX[scale.category];
+    for (const key of KEYS) {
+      const fret = (FRETS[scale.category] || {})[key.note];
+      const diagramKey = keyMap[key.note] || key.note;
+      const diagramFile = `scale_${prefix}_${diagramKey}.jpg`;
+      insertItem.run([
+        'scale', `${key.display} ${scale.category}`, key.note,
+        scale.category, scale.description,
+        fret != null ? String(fret) : null,
+        scale.intervals,
+        scale.tags + ' ' + key.note.toLowerCase() + ' scale',
+        'Guitar Scales Dictionary in TAB & Notation (DS Music)',
+        diagramFile,
+      ]);
+    }
   }
-}
-console.log(`Inserted ${scaleCount} scales`);
+  insertItem.free();
 
-// ─── CHORDS ─────────────────────────────────────────────────────────────────
+  // Chords — with diagram_file references
+  const CHORDS = [
+    // [type, name, key, category, description, fret, tab_notes, intervals, tags, source, diagram_file]
+    ['chord','Dm7','D','Minor 7th','Minor seventh — ii chord in C major ii-V-I. Drop 2 voicing, 6th string root.','10','R b7 b3 5','1 b3 5 b7','dm7 minor seventh ii chord drop2 jazz c major ii-v-i','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_Dm7_fret10_v1.jpg'],
+    ['chord','Dm7','D','Minor 7th','Minor seventh with added 9th extension.','10','R b7 b3 5 9','1 b3 5 b7 9','dm7 dm9 minor ninth ii chord jazz extension','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_Dm7_fret10_v2.jpg'],
+    ['chord','Dm7','D','Minor 7th','Minor seventh, 5th string root position.','5','R b7 b3 5','1 b3 5 b7','dm7 minor seventh 5th string jazz','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_Dm7_fret5_v1.jpg'],
+    ['chord','Dm7','D','Minor 7th','Minor seventh drop 3 voicing, fret 3.','3','b3 R b7 9','1 b3 5 b7','dm7 minor seventh drop3 jazz low','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_Dm7_fret3_v1.jpg'],
+    ['chord','Dm7','D','Minor 7th','Minor seventh high position, fret 12.','12','R b7 b3 5','1 b3 5 b7','dm7 minor seventh high position jazz','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_Dm7_fret12_v1.jpg'],
+    ['chord','Dm7','D','Minor 7th','Minor seventh rootless voicing.','10','b7 b3 5','1 b3 5 b7','dm7 minor seventh rootless jazz','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_Dm7_fret10_v3.jpg'],
 
-const CHORDS = [
-  // ── Major ii-V-I-VI (from Matt Warnock Guitar PDF) ──
-  // Dm7 voicings
-  { name:'Dm7', key_note:'D', category:'Minor 7th', description:'Minor seventh chord. Used as the ii chord in C major ii-V-I progressions. Drop 2 voicing.', fret_position:'10', tab_notes:'R,b7,b3,5 on strings 6-5-4-3', intervals:'1 b3 5 b7', tags:'dm7 minor seventh ii chord drop2 jazz c major ii-v-i', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
-  { name:'Dm7', key_note:'D', category:'Minor 7th', description:'Minor seventh with added 9th. Drop 2 voicing with extension.', fret_position:'10', tab_notes:'R,b7,b3,5,9 on strings 6-5-4-3-1', intervals:'1 b3 5 b7 9', tags:'dm7 dm9 minor seventh ninth ii chord drop2 jazz', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
-  { name:'Dm7', key_note:'D', category:'Minor 7th', description:'Minor seventh chord, 5th string root position.', fret_position:'5', tab_notes:'R,b7,b3,5 on strings 5-4-3-2', intervals:'1 b3 5 b7', tags:'dm7 minor seventh ii chord jazz 5th string root', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
-  { name:'Dm7', key_note:'D', category:'Minor 7th', description:'Minor seventh chord, drop 3 voicing.', fret_position:'3', tab_notes:'b3,R,b7,9 on strings 5-4-3-2', intervals:'1 b3 5 b7', tags:'dm7 minor seventh drop3 jazz', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
-  { name:'Dm7', key_note:'D', category:'Minor 7th', description:'Minor seventh chord, higher position.', fret_position:'12', tab_notes:'R voicing fret 12', intervals:'1 b3 5 b7', tags:'dm7 minor seventh high position jazz', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
+    ['chord','G7','G','Dominant 7th','Dominant seventh — V chord in C major ii-V-I. Drop 2 voicing.','9','3 R b7 9','1 3 5 b7','g7 dominant seventh v chord drop2 jazz ii-v-i','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_G7_fret9_v1.jpg'],
+    ['chord','G7','G','Dominant 7th','Dominant seventh with 13th extension.','9','3 R b7 9 13','1 3 5 b7 13','g7 g13 dominant thirteenth jazz','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_G7_fret9_v2.jpg'],
+    ['chord','G7','G','Dominant 7th','Dominant seventh, 5th string root.','5','R b7 5 3','1 3 5 b7','g7 dominant seventh 5th string jazz','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_G7_fret5_v1.jpg'],
+    ['chord','G7','G','Dominant 7th','Dominant seventh drop 3 voicing, fret 3.','3','R b7 3 13','1 3 5 b7','g7 dominant seventh drop3 jazz','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_G7_fret3_v1.jpg'],
+    ['chord','G7','G','Dominant 7th','Dominant seventh fret 10 position.','10','R b7 5 3','1 3 5 b7','g7 dominant seventh position 10 jazz','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_G7_fret10_v1.jpg'],
+    ['chord','G7','G','Dominant 7th','Dominant seventh rootless voicing.','9','3 b7 9','1 3 5 b7','g7 dominant seventh rootless jazz','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_G7_fret9_v3.jpg'],
 
-  // G7 voicings
-  { name:'G7', key_note:'G', category:'Dominant 7th', description:'Dominant seventh chord. The V chord in C major ii-V-I. Drop 2 voicing.', fret_position:'9', tab_notes:'3,R,b7,9 on strings 6-5-4-3', intervals:'1 3 5 b7', tags:'g7 dominant seventh v chord ii-v-i drop2 jazz c major', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
-  { name:'G7', key_note:'G', category:'Dominant 7th', description:'Dominant seventh with 13th extension.', fret_position:'9', tab_notes:'3,R,b7,9,13 on strings 6-5-4-3-1', intervals:'1 3 5 b7 13', tags:'g7 g13 dominant seventh thirteenth v chord jazz', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
-  { name:'G7', key_note:'G', category:'Dominant 7th', description:'Dominant seventh chord, 5th string root.', fret_position:'5', tab_notes:'R,b7,5,3 on strings 5-4-3-2', intervals:'1 3 5 b7', tags:'g7 dominant seventh jazz 5th string root', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
-  { name:'G7', key_note:'G', category:'Dominant 7th', description:'Dominant seventh chord, 6th string root high position.', fret_position:'3', tab_notes:'R,b7,3,13 on strings 6-5-4-3', intervals:'1 3 5 b7', tags:'g7 dominant seventh high position jazz drop3', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
-  { name:'G7', key_note:'G', category:'Dominant 7th', description:'Dominant seventh chord, 10th position.', fret_position:'10', tab_notes:'R,b7 voicing fret 10', intervals:'1 3 5 b7', tags:'g7 dominant seventh position jazz', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
+    ['chord','Cmaj7','C','Major 7th','Major seventh — I chord in C major ii-V-I. Drop 2, 6th string root.','8','R 7 3 5','1 3 5 7','cmaj7 major seventh i chord drop2 jazz tonic','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_Cmaj7_fret8_v1.jpg'],
+    ['chord','Cmaj7','C','Major 7th','Major seventh with added 6th.','8','R 7 3 6','1 3 5 6 7','cmaj7 cmaj6 major seventh sixth jazz','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_Cmaj7_fret8_v2.jpg'],
+    ['chord','Cmaj7','C','Major 7th','Major seventh, 5th string root position.','3','R 5 7 3','1 3 5 7','cmaj7 major seventh 5th string jazz','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_Cmaj7_fret3_v1.jpg'],
+    ['chord','Cmaj7','C','Major 7th','Major seventh rootless voicing with 9th.','2','3 R 9 7','1 3 5 7 9','cmaj7 cmaj9 major ninth rootless jazz','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_Cmaj7_fret2_v1.jpg'],
+    ['chord','Cmaj7','C','Major 7th','Major seventh with 6th and 9th.','9','7 3 6 9','1 3 5 6 7 9','cmaj7 cmaj69 major jazz color voicing lush','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_Cmaj7_fret9_v1.jpg'],
+    ['chord','Cmaj7','C','Major 7th','Major seventh fret 10 position.','10','R 5 7 3','1 3 5 7','cmaj7 major seventh position 10 jazz','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_Cmaj7_fret10_v1.jpg'],
 
-  // Cmaj7 voicings
-  { name:'Cmaj7', key_note:'C', category:'Major 7th', description:'Major seventh chord. The I chord in C major ii-V-I. Drop 2 voicing.', fret_position:'8', tab_notes:'R,7,3,5 on strings 6-5-4-3', intervals:'1 3 5 7', tags:'cmaj7 major seventh i chord ii-v-i drop2 jazz tonic', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
-  { name:'Cmaj7', key_note:'C', category:'Major 7th', description:'Major seventh with added 6th (Cmaj6/9 shape).', fret_position:'8', tab_notes:'R,7,3,6 on strings 6-5-4-3', intervals:'1 3 5 6 7', tags:'cmaj7 cmaj6 major seventh sixth i chord jazz', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
-  { name:'Cmaj7', key_note:'C', category:'Major 7th', description:'Major seventh, 5th string root position.', fret_position:'3', tab_notes:'R,5,7,3 on strings 5-4-3-2', intervals:'1 3 5 7', tags:'cmaj7 major seventh jazz 5th string root', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
-  { name:'Cmaj7', key_note:'C', category:'Major 7th', description:'Major seventh rootless voicing with 9th.', fret_position:'2', tab_notes:'3,R,9,7 on strings 6-5-4-3', intervals:'1 3 5 7 9', tags:'cmaj7 cmaj9 major seventh ninth rootless jazz', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
-  { name:'Cmaj7', key_note:'C', category:'Major 7th', description:'Major seventh high position.', fret_position:'9', tab_notes:'7,3,6,9 voicing', intervals:'1 3 5 7', tags:'cmaj7 major seventh high position jazz', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
-  { name:'Cmaj7', key_note:'C', category:'Major 7th', description:'Major seventh, 10th position root on B string.', fret_position:'10', tab_notes:'R voicing fret 10', intervals:'1 3 5 7', tags:'cmaj7 major seventh position jazz', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
+    ['chord','A7b9','A','Dominant 7th b9','Dominant seventh flat nine — VI chord resolving to minor. Creates strong tension.','8','b9 b7 3 5','1 3 5 b7 b9','a7b9 dominant seventh flat nine vi chord jazz tension','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_A7b9_fret8_v1.jpg'],
+    ['chord','A7b9','A','Dominant 7th b9','A7b9 with added b13.','8','b9 b7 3 5','1 3 5 b7 b9 b13','a7b9 dominant altered b13 jazz vi chord','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_A7b9_fret8_v2.jpg'],
+    ['chord','A7b9','A','Dominant 7th b9','A7b9, 5th string root position.','5','R b7 3 b13 b9','1 3 5 b7 b9 b13','a7b9 a7alt dominant altered jazz','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_A7b9_fret5_v1.jpg'],
+    ['chord','A7b9','A','Dominant 7th b9','A7b9 rootless voicing fret 3.','3','3 b7 b9','1 3 b7 b9','a7b9 dominant rootless jazz altered','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_A7b9_fret3_v1.jpg'],
+    ['chord','A7b9','A','Dominant 7th b9','A7b9 fret 11 voicing.','11','b9 b7 3 b13 b9','1 3 b7 b9','a7b9 dominant altered jazz position 11','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_A7b9_fret11_v1.jpg'],
+    ['chord','A7b9','A','Dominant 7th b9','A7b9 fret 8 wide voicing.','8','b9 b7 5 3','1 3 5 b7 b9','a7b9 dominant altered jazz wide voicing','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_A7b9_fret8_v3.jpg'],
 
-  // A7b9 voicings (VI chord)
-  { name:'A7b9', key_note:'A', category:'Dominant 7th b9', description:'Dominant seventh flat nine. The VI chord turning to minor ii-V. Creates tension resolving to Dm.', fret_position:'8', tab_notes:'b9,b7,3,5 on strings 6-5-4-3', intervals:'1 3 5 b7 b9', tags:'a7b9 dominant seventh flat nine vi chord jazz tension resolution', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
-  { name:'A7b9', key_note:'A', category:'Dominant 7th b9', description:'A7b9 with added b13, rich altered voicing.', fret_position:'5', tab_notes:'R,b7,3,b13,b9 on strings 6-5-4-3-2', intervals:'1 3 5 b7 b9 b13', tags:'a7b9 a7b13 dominant altered jazz vi chord', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
-  { name:'A7b9', key_note:'A', category:'Dominant 7th b9', description:'A7b9 rootless voicing.', fret_position:'3', tab_notes:'3,b7,b9 rootless voicing', intervals:'1 3 5 b7 b9', tags:'a7b9 dominant altered rootless jazz', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
+    ['chord','Dm7b5','D','Half-Diminished','Half-diminished (ø) — ii chord in minor ii-V-i. Also written Dø.','5','R b7 b5 b3','1 b3 b5 b7','dm7b5 half diminished minor ii chord jazz ø locrian','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_Dm7b5_fret5_v1.jpg'],
+    ['chord','Dm7b5','D','Half-Diminished','Half-diminished with 11th extension.','5','R b7 b5 11','1 b3 b5 b7 11','dm7b5 half diminished eleventh jazz','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_Dm7b5_fret5_v2.jpg'],
+    ['chord','Dm7b5','D','Half-Diminished','Half-diminished fret 12 position.','12','R b5 b7 b3','1 b3 b5 b7','dm7b5 half diminished high jazz position 12','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_Dm7b5_fret12_v1.jpg'],
+    ['chord','Dm7b5','D','Half-Diminished','Half-diminished fret 12 alternate.','12','R b5 b7','1 b3 b5 b7','dm7b5 half diminished jazz alternate','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_Dm7b5_fret12_v2.jpg'],
+    ['chord','Dm7b5','D','Half-Diminished','Half-diminished fret 9 voicing.','9','b5 b7 b3 R','1 b3 b5 b7','dm7b5 half diminished jazz position 9','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_Dm7b5_fret9_v1.jpg'],
+    ['chord','Dm7b5','D','Half-Diminished','Half-diminished fret 9 alternate voicing.','9','b5 b7','1 b3 b5 b7 11','dm7b5 half diminished jazz alternate position 9','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_Dm7b5_fret9_v2.jpg'],
 
-  // ── Minor ii-V-i chords ──
-  // Dm7b5 voicings
-  { name:'Dm7b5', key_note:'D', category:'Half-Diminished', description:'Half-diminished chord (m7b5). The ii chord in minor ii-V-i progressions. Also written as Dø.', fret_position:'5', tab_notes:'R,b7,b5,b3 on strings 6-5-4-3', intervals:'1 b3 b5 b7', tags:'dm7b5 half diminished minor ii chord minor ii-v-i jazz ø', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
-  { name:'Dm7b5', key_note:'D', category:'Half-Diminished', description:'Half-diminished with 11th extension.', fret_position:'5', tab_notes:'R,b7,b5,11 voicing', intervals:'1 b3 b5 b7 11', tags:'dm7b5 half diminished eleventh jazz', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
-  { name:'Dm7b5', key_note:'D', category:'Half-Diminished', description:'Half-diminished chord, higher fret position.', fret_position:'12', tab_notes:'R,b5,b7,b3 voicing fret 12', intervals:'1 b3 b5 b7', tags:'dm7b5 half diminished high position jazz', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
-  { name:'Dm7b5', key_note:'D', category:'Half-Diminished', description:'Half-diminished, 9th fret position.', fret_position:'9', tab_notes:'b5,b7,b3,R voicing', intervals:'1 b3 b5 b7', tags:'dm7b5 half diminished jazz', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
+    ['chord','G7alt','G','Dominant 7th Altered','G7 altered — V chord in minor ii-V-i. Uses b9, #9, b13 for maximum tension.','4','5 b9 b7 3','1 3 b7 b9 #9 b13','g7alt g7 altered dominant minor v chord tension jazz b9 sharp9','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_G7alt_fret4_v1.jpg'],
+    ['chord','G7alt','G','Dominant 7th Altered','G7 altered with b5, dense voicing.','5','5 b9 b5 b7','1 3 b5 b7 b9','g7alt g7 altered dominant jazz b5','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_G7alt_fret5_v1.jpg'],
+    ['chord','G7alt','G','Dominant 7th Altered','G7 altered fret 12 voicing.','12','5 3 b9 b7','1 3 b7 b9','g7alt g7 altered high jazz position 12','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_G7alt_fret12_v1.jpg'],
+    ['chord','G7alt','G','Dominant 7th Altered','G7 altered fret 12 alternate.','12','5 b9 b7','1 3 b7 b9','g7alt g7 altered jazz alternate','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_G7alt_fret12_v2.jpg'],
+    ['chord','G7alt','G','Dominant 7th Altered','G7 altered fret 9 voicing.','9','3 b9 5 b7','1 3 b7 b9','g7alt g7 altered jazz position 9','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_G7alt_fret9_v1.jpg'],
+    ['chord','G7alt','G','Dominant 7th Altered','G7 altered fret 9 alternate.','9','b9 b7 b5','1 3 b5 b7 b9','g7alt g7 altered jazz alternate position 9','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_G7alt_fret9_v2.jpg'],
 
-  // G7alt voicings
-  { name:'G7alt', key_note:'G', category:'Dominant 7th Altered', description:'G7 altered chord. Dominant with b9, #9, b13 — used as the V chord in minor ii-V-i. Maximum tension.', fret_position:'4', tab_notes:'5,b9,b7,3 on strings 6-5-4-3', intervals:'1 3 b7 b9 #9 b13', tags:'g7alt g7 altered dominant fifth altered b9 #9 b13 v chord minor jazz tension', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
-  { name:'G7alt', key_note:'G', category:'Dominant 7th Altered', description:'G7 altered with b9 b5 b7 voicing.', fret_position:'5', tab_notes:'5,b9,b5,b7 voicing', intervals:'1 3 b5 b7 b9', tags:'g7alt g7 altered dominant jazz', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
-  { name:'G7alt', key_note:'G', category:'Dominant 7th Altered', description:'G7 altered higher voicing.', fret_position:'12', tab_notes:'5,3,b9,b7 voicing fret 12', intervals:'1 3 b7 b9', tags:'g7alt g7 altered dominant jazz high position', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
-  { name:'G7alt', key_note:'G', category:'Dominant 7th Altered', description:'G7 altered, 9th fret.', fret_position:'9', tab_notes:'3,b9,5,b7 voicing', intervals:'1 3 b7 b9', tags:'g7alt g7 altered dominant jazz', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
+    ['chord','Cm7','C','Minor 7th','C minor seventh — tonic i chord in C minor ii-V-i.','3','R b7 b3 5','1 b3 5 b7','cm7 c minor seventh tonic i chord minor ii-v-i jazz','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_Cm7_fret3_v1.jpg'],
+    ['chord','Cm7','C','Minor 7th','Cm7 with 11th extension.','3','R 11 b7 b3','1 b3 5 b7 11','cm7 cm11 minor eleventh jazz lush','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_Cm7_fret3_v2.jpg'],
+    ['chord','Cm7','C','Minor 7th','Cm7 with added 9th.','8','R b7 b3 5 9','1 b3 5 b7 9','cm7 cm9 minor ninth jazz color','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_Cm7_fret8_v1.jpg'],
+    ['chord','Cm7','C','Minor 7th','Cm7 fret 8 alternate voicing.','8','R b7 b3 5 9','1 b3 5 b7 9','cm7 minor seventh jazz alternate fret 8','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_Cm7_fret8_v2.jpg'],
+    ['chord','Cm7','C','Minor 7th','Cm7 fret 10 position.','10','R b7 b3 5','1 b3 5 b7','cm7 minor seventh position 10 jazz','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_Cm7_fret10_v1.jpg'],
+    ['chord','Cm7','C','Minor 7th','Cm7 fret 10 alternate.','10','R 11 b7 b3','1 b3 5 b7 11','cm7 cm11 minor eleventh position 10 jazz','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_Cm7_fret10_v2.jpg'],
 
-  // Cm7 voicings
-  { name:'Cm7', key_note:'C', category:'Minor 7th', description:'C minor seventh. The tonic i chord in minor ii-V-i progressions (C minor context).', fret_position:'3', tab_notes:'R,b7,b3,5 on strings 6-5-4-3', intervals:'1 b3 5 b7', tags:'cm7 c minor seventh tonic i chord minor ii-v-i jazz', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
-  { name:'Cm7', key_note:'C', category:'Minor 7th', description:'Cm7 with 11th extension.', fret_position:'3', tab_notes:'R,11,b7,b3 on strings 6-5-4-3', intervals:'1 b3 5 b7 11', tags:'cm7 cm11 c minor seventh eleventh jazz', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
-  { name:'Cm7', key_note:'C', category:'Minor 7th', description:'Cm7 with added 9th.', fret_position:'8', tab_notes:'R,b7,b3,5,9 voicing', intervals:'1 b3 5 b7 9', tags:'cm7 cm9 c minor seventh ninth jazz', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
-  { name:'Cm7', key_note:'C', category:'Minor 7th', description:'Cm7 higher position.', fret_position:'10', tab_notes:'R voicing fret 10', intervals:'1 b3 5 b7', tags:'cm7 c minor seventh high position jazz', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
+    ['chord','Cm6','C','Minor 6th','C minor sixth — tonic resolution in minor ii-V-i. Slightly brighter than Cm7.','2','R 6 b3 5','1 b3 5 6','cm6 c minor sixth tonic jazz resolution','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_Cm6_fret2_v1.jpg'],
+    ['chord','Cm6','C','Minor 6th','Cm6 with 11th.','2','R 11 6','1 b3 5 6 11','cm6 cm11 minor sixth eleventh jazz','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_Cm6_fret2_v2.jpg'],
+    ['chord','Cm6','C','Minor 6th','Cm6 fret 7 voicing.','7','6 R b3 5 9','1 b3 5 6 9','cm6 cm69 minor sixth ninth jazz color','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_Cm6_fret7_v1.jpg'],
+    ['chord','Cm6','C','Minor 6th','Cm6 fret 7 alternate voicing.','7','6 R b3 5 9','1 b3 5 6 9','cm6 minor sixth jazz alternate fret 7','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_Cm6_fret7_v2.jpg'],
+    ['chord','Cm6','C','Minor 6th','Cm6 fret 10 position.','10','R 6 b3 5','1 b3 5 6','cm6 minor sixth position 10 jazz','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_Cm6_fret10_v1.jpg'],
+    ['chord','Cm6','C','Minor 6th','Cm6 fret 10 alternate.','10','R 11 6 b3','1 b3 5 6 11','cm6 cm11 minor sixth eleventh position 10 jazz','Jazz Guitar Chord Charts (Matt Warnock Guitar)','chord_Cm6_fret10_v2.jpg'],
+  ];
 
-  // Cm6 voicings
-  { name:'Cm6', key_note:'C', category:'Minor 6th', description:'C minor sixth. Alternate resolution chord for minor ii-V-i. Slightly brighter than Cm7.', fret_position:'2', tab_notes:'R,6,b3,5 on strings 6-5-4-3', intervals:'1 b3 5 6', tags:'cm6 c minor sixth jazz tonic resolution minor', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
-  { name:'Cm6', key_note:'C', category:'Minor 6th', description:'Cm6 with 11th, rich voicing.', fret_position:'2', tab_notes:'R,11,6 voicing', intervals:'1 b3 5 6 11', tags:'cm6 cm11 c minor sixth jazz', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
-  { name:'Cm6', key_note:'C', category:'Minor 6th', description:'Cm6 higher position.', fret_position:'10', tab_notes:'R,6 voicing fret 10', intervals:'1 b3 5 6', tags:'cm6 c minor sixth high position jazz', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
-  { name:'Cm6', key_note:'C', category:'Minor 6th', description:'Cm6 with 9th, rich color.', fret_position:'7', tab_notes:'6,R,b3,5,9 voicing', intervals:'1 b3 5 6 9', tags:'cm6 cm69 c minor sixth ninth jazz', source:'Jazz Guitar Chord Charts (Matt Warnock Guitar)' },
-];
+  const insertChord = db.prepare(
+    'INSERT INTO items (type,name,key_note,category,description,fret_position,tab_notes,intervals,tags,source,diagram_file) VALUES (?,?,?,?,?,?,?,?,?,?,?)'
+  );
+  for (const c of CHORDS) insertChord.run(c);
+  insertChord.free();
 
-let chordCount = 0;
-for (const chord of CHORDS) {
-  insertItem.run({ ...chord, type: 'chord' });
-  chordCount++;
-}
-console.log(`Inserted ${chordCount} chords`);
-console.log('Database seed complete.');
-
-db.close();
+  const total = queryOne('SELECT COUNT(*) as c FROM items').c;
+  console.log(`Seeded ${total} items`);
+};

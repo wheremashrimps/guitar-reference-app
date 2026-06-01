@@ -49,6 +49,10 @@ function runInsert(sql, params = []) {
 
 // ── Seed data ─────────────────────────────────────────────────────────────────
 function seedDatabase() {
+  const seedFn = require('./db/seed.js');
+  seedFn(db, queryOne, runInsert);
+}
+function _oldSeedDatabase_unused() { // eslint-disable-line
   db.run(`
     CREATE TABLE IF NOT EXISTS items (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
