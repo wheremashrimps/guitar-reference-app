@@ -220,7 +220,8 @@ async function start() {
   setInterval(saveDB, 30000);
 
   app.use(express.json());
-  app.use(express.static(path.join(__dirname, 'public')));
+  app.get("/admin/reset-db",(req,res)=>{try{db.run("DROP TABLE IF EXISTS list_items");db.run("DROP TABLE IF EXISTS practice_lists");db.run("DROP TABLE IF EXISTS items");require("./db/seed.js")(db,queryOne,runInsert);saveDB();res.json({ok:true,items:queryOne("SELECT COUNT(*) as c FROM items").c})}catch(e){res.status(500).json({error:e.message})}});
+app.use(express.static(path.join(__dirname, 'public')));
 
   // ── Search ──────────────────────────────────────────────────────────────────
   app.get('/api/search', (req, res) => {
